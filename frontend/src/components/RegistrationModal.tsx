@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiClient, ApiError, SKILL_TIERS, type SkillTier } from "../services/ApiClient";
 import { UO_EMAIL_PATTERN } from "../config";
-import { Alert, btn, inputCls, labelCls } from "./ui";
+import { Alert, Field, btn, errorMessage, errorProps, inputCls, labelCls } from "./ui";
 
 const TIER_HELP: Record<SkillTier, string> = {
   Beginner: "New to chess or still learning how the pieces move",
@@ -21,16 +21,40 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const firstInput = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
+  // Focus the first field, lock page scroll, close on Escape, keep Tab inside
+  // the dialog, and hand focus back to whatever opened it on close.
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
     firstInput.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      opener?.focus?.();
     };
   }, [onClose]);
 
@@ -56,7 +80,7 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
       } else if (err instanceof ApiError && err.status === 400) {
         setErrors({ form: err.message });
       } else {
-        setErrors({ form: err instanceof Error ? err.message : "Registration failed." });
+        setErrors({ form: errorMessage(err, "Registration failed.") });
       }
     } finally {
       setSubmitting(false);
@@ -69,6 +93,7 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="register-title"
@@ -87,14 +112,16 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
             aria-label="Close"
             className="-mr-1 rounded-md p-1 text-2xl leading-none text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           >
-            ×
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 
         {done ? (
           <div className="space-y-4">
             <Alert kind="success">
-              <p className="font-semibold">You're registered, {name.trim().split(" ")[0]}! ♟</p>
+              <p className="font-semibold">
+                You're registered, {name.trim().split(/\s+/)[0]}! <span aria-hidden="true">♟</span>
+              </p>
               <p className="mt-1">
                 Your starting club rating is <strong>1200</strong>. Come to the next meeting and an officer will
                 pair you up for a game.
@@ -108,10 +135,7 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {errors.form && <Alert kind="error">{errors.form}</Alert>}
 
-            <div>
-              <label htmlFor="reg-name" className={labelCls}>
-                Full name
-              </label>
+            <Field id="reg-name" label="Full name" error={errors.name}>
               <input
                 id="reg-name"
                 ref={firstInput}
@@ -119,20 +143,11 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                aria-invalid={!!errors.name}
-                aria-describedby={errors.name ? "reg-name-err" : undefined}
+                {...errorProps("reg-name", errors.name)}
               />
-              {errors.name && (
-                <p id="reg-name-err" className="mt-1 text-sm text-red-700">
-                  {errors.name}
-                </p>
-              )}
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor="reg-email" className={labelCls}>
-                UO email
-              </label>
+            <Field id="reg-email" label="UO email" error={errors.email}>
               <input
                 id="reg-email"
                 type="email"
@@ -142,15 +157,9 @@ export default function RegistrationModal({ onClose }: { onClose: () => void }) 
                 className={inputCls}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? "reg-email-err" : undefined}
+                {...errorProps("reg-email", errors.email)}
               />
-              {errors.email && (
-                <p id="reg-email-err" className="mt-1 text-sm text-red-700">
-                  {errors.email}
-                </p>
-              )}
-            </div>
+            </Field>
 
             <fieldset>
               <legend className={labelCls}>Experience level</legend>

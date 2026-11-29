@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { CLUB_NAME } from "../../config";
-import { Alert, Card, btn, inputCls, labelCls } from "../ui";
+import { Alert, Card, Field, btn, inputCls } from "../ui";
 
 /**
  * FR-13: printable QR flyer. The QR is generated in the browser (bundled
@@ -78,33 +78,24 @@ export default function FlyerPanel() {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Flyer settings" className="no-print h-fit">
         <div className="space-y-4">
-          <div>
-            <label htmlFor="flyer-url" className={labelCls}>
-              Link encoded in the QR code
-            </label>
+          <Field id="flyer-url" label="Link encoded in the QR code">
             <input
               id="flyer-url"
               className={`${inputCls} font-mono text-sm`}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
-          </div>
+          </Field>
           {isLocal && (
             <Alert kind="info">
               Phones can't open <code>localhost</code>. Replace it with this computer's network address (e.g.{" "}
               <code>http://192.168.1.25:8000/</code>) — see the README for how to find it.
             </Alert>
           )}
-          <div>
-            <label htmlFor="flyer-headline" className={labelCls}>
-              Headline
-            </label>
+          <Field id="flyer-headline" label="Headline">
             <input id="flyer-headline" className={inputCls} value={headline} onChange={(e) => setHeadline(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="flyer-details" className={labelCls}>
-              Details (one line each)
-            </label>
+          </Field>
+          <Field id="flyer-details" label="Details (one line each)">
             <textarea
               id="flyer-details"
               rows={3}
@@ -112,13 +103,13 @@ export default function FlyerPanel() {
               value={details}
               onChange={(e) => setDetails(e.target.value)}
             />
-          </div>
+          </Field>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btn.primary} onClick={downloadPng} disabled={!qr}>
-              ⬇ Download PNG
+              <span aria-hidden="true">⬇</span> Download PNG
             </button>
             <button type="button" className={btn.secondary} onClick={() => window.print()}>
-              🖨 Print / Save as PDF
+              <span aria-hidden="true">🖨</span> Print / Save as PDF
             </button>
           </div>
         </div>

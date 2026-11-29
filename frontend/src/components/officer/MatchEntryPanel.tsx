@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ApiClient, type MatchOutcome, type Member } from "../../services/ApiClient";
 import StandingsView from "../StandingsView";
-import { Alert, Card, Loading, btn, labelCls, inputCls, outcomeLabel } from "../ui";
-import type { OfficerSession } from "./session";
+import { Alert, Card, Field, Loading, StatusAlert, btn, displayOutcome, inputCls, labelCls, outcomeLabel } from "../ui";
+import { useOfficerStatus, type OfficerSession } from "./session";
 
 const OUTCOMES: MatchOutcome[] = ["1-0", "1/2-1/2", "0-1"];
 
@@ -12,19 +12,24 @@ export default function MatchEntryPanel({ session }: { session: OfficerSession }
   const [whiteId, setWhiteId] = useState("");
   const [blackId, setBlackId] = useState("");
   const [outcome, setOutcome] = useState<MatchOutcome | "">("");
-  const [status, setStatus] = useState<{ kind: "error" | "success"; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const { status, setStatus, report, succeed, clear } = useOfficerStatus(session);
 
+  // Reloaded after each game so the rating shown next to each name stays current
   useEffect(() => {
     ApiClient.fetchMembers(session.token)
-      .then(setMembers)
+      .then((list) => {
+        setMembers(list);
+        setLoadFailed(false);
+      })
       .catch((e) => {
-        setMembers([]);
-        const msg = session.handleError(e);
-        if (msg) setStatus({ kind: "error", msg });
+        setMembers((prev) => prev ?? []);
+        setLoadFailed(true);
+        report(e);
       });
-  }, [session, refreshKey]);
+  }, [session.token, refreshKey, report]);
 
   const sorted = useMemo(
     () => [...(members ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
@@ -43,20 +48,16 @@ export default function MatchEntryPanel({ session }: { session: OfficerSession }
       return;
     }
     setBusy(true);
-    setStatus(null);
+    clear();
     try {
       await ApiClient.submitMatch(Number(whiteId), Number(blackId), outcome, session.token);
-      setStatus({
-        kind: "success",
-        msg: `Saved: ${nameOf(whiteId)} vs ${nameOf(blackId)} (${outcome}). Ratings updated.`,
-      });
+      succeed(`Saved: ${nameOf(whiteId)} vs ${nameOf(blackId)} (${displayOutcome(outcome)}). Ratings updated.`);
       setWhiteId("");
       setBlackId("");
       setOutcome("");
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      const msg = session.handleError(err);
-      if (msg) setStatus({ kind: "error", msg });
+      report(err);
     } finally {
       setBusy(false);
     }
@@ -67,13 +68,15 @@ export default function MatchEntryPanel({ session }: { session: OfficerSession }
       <Card title="Record a game">
         {members === null ? (
           <Loading label="Loading roster…" />
+        ) : loadFailed && sorted.length === 0 ? (
+          <StatusAlert status={status} />
         ) : sorted.length < 2 ? (
           <Alert kind="info">At least two registered members are needed to record a game.</Alert>
         ) : (
           <form onSubmit={submit} className="space-y-4" noValidate>
-            {status && <Alert kind={status.kind}>{status.msg}</Alert>}
-            <PlayerSelect id="white" label="♔ White" value={whiteId} onChange={setWhiteId} members={sorted} exclude={blackId} />
-            <PlayerSelect id="black" label="♚ Black" value={blackId} onChange={setBlackId} members={sorted} exclude={whiteId} />
+            <StatusAlert status={status} />
+            <PlayerSelect side="white" value={whiteId} onChange={setWhiteId} members={sorted} exclude={blackId} />
+            <PlayerSelect side="black" value={blackId} onChange={setBlackId} members={sorted} exclude={whiteId} />
             <fieldset>
               <legend className={labelCls}>Result</legend>
               <div className="grid grid-cols-3 gap-2">
@@ -92,7 +95,7 @@ export default function MatchEntryPanel({ session }: { session: OfficerSession }
                       checked={outcome === o}
                       onChange={() => setOutcome(o)}
                     />
-                    <span className="block font-mono font-semibold">{o === "1/2-1/2" ? "½–½" : o}</span>
+                    <span className="block font-mono font-semibold">{displayOutcome(o)}</span>
                     <span className="block text-xs text-slate-600">{outcomeLabel(o)}</span>
                   </label>
                 ))}
@@ -111,26 +114,23 @@ export default function MatchEntryPanel({ session }: { session: OfficerSession }
 }
 
 function PlayerSelect({
-  id,
-  label,
+  side,
   value,
   onChange,
   members,
   exclude,
 }: {
-  id: string;
-  label: string;
+  side: "white" | "black";
   value: string;
   onChange: (v: string) => void;
   members: Member[];
   exclude: string;
 }) {
+  const id = `player-${side}`;
+  const label = side === "white" ? "♔ White" : "♚ Black";
   return (
-    <div>
-      <label htmlFor={`player-${id}`} className={labelCls}>
-        {label}
-      </label>
-      <select id={`player-${id}`} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Field id={id} label={label}>
+      <select id={id} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Select a player…</option>
         {members.map((m) => (
           <option key={m.id} value={String(m.id)} disabled={String(m.id) === exclude}>
@@ -138,6 +138,6 @@ function PlayerSelect({
           </option>
         ))}
       </select>
-    </div>
+    </Field>
   );
 }

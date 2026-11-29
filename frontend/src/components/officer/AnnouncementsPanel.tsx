@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiClient, type Announcement, type AnnouncementInput } from "../../services/ApiClient";
-import { Alert, Card, EmptyState, Loading, btn, formatShortDate, inputCls, labelCls, parseDate } from "../ui";
-import type { OfficerSession } from "./session";
+import {
+  Card,
+  ConfirmDelete,
+  EmptyState,
+  Field,
+  Loading,
+  StatusAlert,
+  btn,
+  formatShortDate,
+  inputCls,
+  newestFirst,
+} from "../ui";
+import { useOfficerStatus, type OfficerSession } from "./session";
 
 const BLANK: AnnouncementInput = { title: "", body: "" };
 
@@ -10,29 +21,27 @@ export default function AnnouncementsPanel({ session }: { session: OfficerSessio
   const [items, setItems] = useState<Announcement[] | null>(null);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [form, setForm] = useState<AnnouncementInput>(BLANK);
-  const [status, setStatus] = useState<{ kind: "error" | "success"; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
-
-  const report = (err: unknown) => {
-    const msg = session.handleError(err);
-    if (msg) setStatus({ kind: "error", msg });
-  };
+  const { status, setStatus, report, succeed, clear } = useOfficerStatus(session);
 
   const load = useCallback(() => {
-    ApiClient.fetchPublicHubData()
-      .then((d) =>
-        setItems(
-          [...d.announcements].sort((a, b) => parseDate(b.created_at).getTime() - parseDate(a.created_at).getTime()),
-        ),
-      )
+    ApiClient.fetchAnnouncements()
+      .then((list) => setItems([...list].sort(newestFirst("created_at"))))
       .catch((e) => {
         setItems((p) => p ?? []);
-        setStatus({ kind: "error", msg: e instanceof Error ? e.message : "Could not load announcements." });
+        report(e);
       });
-  }, []);
+  }, [report]);
 
   useEffect(load, [load]);
+
+  function startEdit(a: Announcement) {
+    setEditing(a);
+    setForm({ title: a.title, body: a.body });
+    clear();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function reset() {
     setEditing(null);
@@ -47,11 +56,11 @@ export default function AnnouncementsPanel({ session }: { session: OfficerSessio
     }
     const payload = { title: form.title.trim(), body: form.body.trim() };
     setBusy(true);
-    setStatus(null);
+    clear();
     try {
       if (editing) await ApiClient.updateAnnouncement(editing.id, payload, session.token);
       else await ApiClient.createAnnouncement(payload, session.token);
-      setStatus({ kind: "success", msg: editing ? "Announcement updated." : "Announcement posted." });
+      succeed(editing ? "Announcement updated." : "Announcement posted.");
       reset();
       load();
     } catch (err) {
@@ -62,12 +71,12 @@ export default function AnnouncementsPanel({ session }: { session: OfficerSessio
   }
 
   async function remove(id: number) {
-    setStatus(null);
+    clear();
     try {
       await ApiClient.deleteAnnouncement(id, session.token);
       setItems((p) => (p ?? []).filter((x) => x.id !== id));
       if (editing?.id === id) reset();
-      setStatus({ kind: "success", msg: "Announcement deleted." });
+      succeed("Announcement deleted.");
     } catch (err) {
       report(err);
     } finally {
@@ -79,31 +88,25 @@ export default function AnnouncementsPanel({ session }: { session: OfficerSessio
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title={editing ? "Edit announcement" : "New announcement"}>
         <form onSubmit={submit} className="space-y-4" noValidate>
-          {status && <Alert kind={status.kind}>{status.msg}</Alert>}
-          <div>
-            <label htmlFor="an-title" className={labelCls}>
-              Title
-            </label>
+          <StatusAlert status={status} />
+          <Field id="an-title" label="Title">
             <input
               id="an-title"
               className={inputCls}
               placeholder="Room Update: Next Thursday in EMU 119"
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             />
-          </div>
-          <div>
-            <label htmlFor="an-body" className={labelCls}>
-              Message
-            </label>
+          </Field>
+          <Field id="an-body" label="Message">
             <textarea
               id="an-body"
               rows={5}
               className={inputCls}
               value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
+              onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
             />
-          </div>
+          </Field>
           <div className="flex gap-2">
             <button type="submit" className={btn.primary} disabled={busy}>
               {busy ? "Saving…" : editing ? "Save changes" : "Post announcement"}
@@ -130,36 +133,15 @@ export default function AnnouncementsPanel({ session }: { session: OfficerSessio
                 <p className="text-xs text-slate-600">{formatShortDate(a.created_at)}</p>
                 <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-slate-700">{a.body}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={btn.small}
-                    onClick={() => {
-                      setEditing(a);
-                      setForm({ title: a.title, body: a.body });
-                      setStatus(null);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                  >
+                  <button type="button" className={btn.small} onClick={() => startEdit(a)}>
                     Edit
                   </button>
-                  {confirmId === a.id ? (
-                    <>
-                      <button
-                        type="button"
-                        className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-800"
-                        onClick={() => remove(a.id)}
-                      >
-                        Confirm delete
-                      </button>
-                      <button type="button" className={btn.small} onClick={() => setConfirmId(null)}>
-                        Keep
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className={btn.small} onClick={() => setConfirmId(a.id)}>
-                      Delete
-                    </button>
-                  )}
+                  <ConfirmDelete
+                    confirming={confirmId === a.id}
+                    onStart={() => setConfirmId(a.id)}
+                    onConfirm={() => remove(a.id)}
+                    onCancel={() => setConfirmId(null)}
+                  />
                 </div>
               </li>
             ))}
