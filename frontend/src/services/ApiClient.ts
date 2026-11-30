@@ -187,7 +187,7 @@ export const ApiClient = {
 
   /** FR-06: exchange officer credentials for a session token. */
   officerLogin(username: string, password: string): Promise<{ token: string }> {
-    return request("POST", "/api/login", { body: { username, password } });
+    return request("POST", "/api/auth/login", { body: { username, password } });
   },
 
   officerLogout(token: string): Promise<void> {
