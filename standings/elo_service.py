@@ -9,7 +9,7 @@ Strict Boundary:
 """
 
 import math
-from typing import List, Dict, Tuple, Protocol, TypedDict
+from typing import List, Dict, Tuple, Protocol, TypedDict, Optional
 
 
 class MemberDict(TypedDict):
@@ -26,7 +26,7 @@ class LeaderboardEntry(TypedDict):
 
 
 class DatabaseProtocol(Protocol):
-    def get_member_by_id(self, member_id: int) -> MemberDict | None: ...
+    def get_member_by_id(self, member_id: int) -> Optional[MemberDict]: ...
     def record_match_and_ratings(
         self, white_id: int, black_id: int, outcome: float,
         new_white_rating: float, new_black_rating: float
