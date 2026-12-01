@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiClient, SKILL_TIERS, type Member } from "../../services/ApiClient";
-import { Alert, Card, EmptyState, Loading, btn, formatShortDate, inputCls } from "../ui";
-import type { OfficerSession } from "./session";
+import { Card, ConfirmDelete, EmptyState, Loading, StatusAlert, btn, formatShortDate, inputCls } from "../ui";
+import { useOfficerStatus, type OfficerSession } from "./session";
 
 /** Roster view: tier counts (UC-1), un-enroll (FR-11/12), CSV export (FR-15). */
 export default function MembersPanel({ session }: { session: OfficerSession }) {
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [status, setStatus] = useState<{ kind: "error" | "success"; msg: string } | null>(null);
+  const { status, report, succeed, clear } = useOfficerStatus(session);
   const [query, setQuery] = useState("");
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -16,10 +16,9 @@ export default function MembersPanel({ session }: { session: OfficerSession }) {
       .then(setMembers)
       .catch((e) => {
         setMembers((prev) => prev ?? []);
-        const msg = session.handleError(e);
-        if (msg) setStatus({ kind: "error", msg });
+        report(e);
       });
-  }, [session]);
+  }, [session.token, report]);
 
   useEffect(load, [load]);
 
@@ -32,17 +31,13 @@ export default function MembersPanel({ session }: { session: OfficerSession }) {
 
   async function unenroll(m: Member) {
     setBusyId(m.id);
-    setStatus(null);
+    clear();
     try {
       await ApiClient.unenrollMember(m.id, session.token);
       setMembers((prev) => (prev ?? []).filter((x) => x.id !== m.id));
-      setStatus({
-        kind: "success",
-        msg: `${m.name} was un-enrolled. Their personal info was deleted; past games now show “Former Member”.`,
-      });
+      succeed(`${m.name} was un-enrolled. Their personal info was deleted; past games now show “Former Member”.`);
     } catch (err) {
-      const msg = session.handleError(err);
-      if (msg) setStatus({ kind: "error", msg });
+      report(err);
     } finally {
       setBusyId(null);
       setConfirmId(null);
@@ -67,7 +62,7 @@ export default function MembersPanel({ session }: { session: OfficerSession }) {
             disabled={!members?.length}
             onClick={() => downloadCsv(members ?? [])}
           >
-            ⬇ Export CSV
+            <span aria-hidden="true">⬇</span> Export CSV
           </button>
         }
       >
@@ -86,7 +81,7 @@ export default function MembersPanel({ session }: { session: OfficerSession }) {
         </div>
         {status && (
           <div className="mb-3">
-            <Alert kind={status.kind}>{status.msg}</Alert>
+            <StatusAlert status={status} />
           </div>
         )}
         {members === null ? (
@@ -104,26 +99,17 @@ export default function MembersPanel({ session }: { session: OfficerSession }) {
                     {m.skill_tier} · Rating {Math.round(m.current_rating)} · Joined {formatShortDate(m.created_at)}
                   </p>
                 </div>
-                {confirmId === m.id ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-slate-700">Delete permanently?</span>
-                    <button
-                      type="button"
-                      className="rounded-md bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
-                      disabled={busyId === m.id}
-                      onClick={() => unenroll(m)}
-                    >
-                      {busyId === m.id ? "…" : "Yes, un-enroll"}
-                    </button>
-                    <button type="button" className={btn.small} onClick={() => setConfirmId(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className={btn.danger} onClick={() => setConfirmId(m.id)}>
-                    Un-enroll
-                  </button>
-                )}
+                <ConfirmDelete
+                  danger
+                  label="Un-enroll"
+                  prompt="Delete permanently?"
+                  confirmLabel="Yes, un-enroll"
+                  confirming={confirmId === m.id}
+                  busy={busyId === m.id}
+                  onStart={() => setConfirmId(m.id)}
+                  onConfirm={() => unenroll(m)}
+                  onCancel={() => setConfirmId(null)}
+                />
               </li>
             ))}
           </ul>

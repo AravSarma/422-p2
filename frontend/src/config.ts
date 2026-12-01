@@ -45,3 +45,15 @@ export const CLUB_TAGLINE =
 
 /** UO email rule shared by the registration and RSVP forms (FR-04). */
 export const UO_EMAIL_PATTERN = /^[^\s@]+@uoregon\.edu$/i;
+
+/**
+ * Feature switches for UI whose backend support isn't finished yet.
+ * Flip to `true` once the matching API route exists.
+ */
+export const FEATURES = {
+  /** FR-14 — needs `POST /api/events/:id/rsvp` and `rsvp_count` on events. */
+  rsvp: false,
+} as const;
+
+/** Events stay listed as "upcoming" for this long after they start. */
+export const EVENT_GRACE_MS = 3 * 60 * 60 * 1000;

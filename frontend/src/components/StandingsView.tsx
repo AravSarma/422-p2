@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiClient, type LeaderboardEntry, type MatchRecord } from "../services/ApiClient";
-import { Alert, Card, EmptyState, Loading, displayOutcome, formatShortDate, inputCls } from "./ui";
+import {
+  Card,
+  EmptyState,
+  ErrorWithRetry,
+  Loading,
+  PageHeader,
+  displayOutcome,
+  errorMessage,
+  formatShortDate,
+  inputCls,
+} from "./ui";
+
+const MEDALS = ["🥇", "🥈", "🥉"];
 
 /**
  * Live Elo leaderboard (FR-10) + recent results (UC-3).
@@ -19,7 +31,7 @@ export default function StandingsView({ refreshKey = 0, compact = false }: { ref
     if (s.status === "fulfilled") setRows(s.value);
     else {
       setRows((prev) => prev ?? []);
-      setError(s.reason instanceof Error ? s.reason.message : "Could not load standings.");
+      setError(errorMessage(s.reason, "Could not load standings."));
     }
     // Match history is supplementary — fail quietly to an empty list
     setMatches(m.status === "fulfilled" ? m.value : []);
@@ -44,22 +56,13 @@ export default function StandingsView({ refreshKey = 0, compact = false }: { ref
   return (
     <div className="space-y-6">
       {!compact && (
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Club standings</h1>
-          <p className="text-slate-600">
-            Elo ratings update automatically after every recorded club game. Everyone starts at 1200.
-          </p>
-        </div>
+        <PageHeader
+          title="Club standings"
+          subtitle="Elo ratings update automatically after every recorded club game. Everyone starts at 1200."
+        />
       )}
 
-      {error && (
-        <Alert kind="error">
-          {error}{" "}
-          <button type="button" className="font-semibold underline" onClick={load}>
-            Retry
-          </button>
-        </Alert>
-      )}
+      {error && <ErrorWithRetry message={error} onRetry={load} />}
 
       <Card
         title="Leaderboard"
@@ -106,7 +109,13 @@ export default function StandingsView({ refreshKey = 0, compact = false }: { ref
                 {filtered.map((r) => (
                   <tr key={`${r.rank}-${r.name}`} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-2.5 font-semibold text-slate-700 sm:px-2">
-                      {r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}
+                      {r.rank <= MEDALS.length ? (
+                        <span role="img" aria-label={`Rank ${r.rank}`}>
+                          {MEDALS[r.rank - 1]}
+                        </span>
+                      ) : (
+                        r.rank
+                      )}
                     </td>
                     <td className="max-w-[10rem] truncate px-2 py-2.5 font-medium text-slate-900 sm:max-w-none">
                       {r.name}
@@ -128,16 +137,20 @@ export default function StandingsView({ refreshKey = 0, compact = false }: { ref
         {matches === null ? (
           <Loading />
         ) : filteredMatches.length === 0 ? (
-          <EmptyState>No games recorded yet.</EmptyState>
+          <EmptyState>{matches.length === 0 ? "No games recorded yet." : "No games match that name."}</EmptyState>
         ) : (
           <ul className="divide-y divide-slate-100 text-sm">
             {filteredMatches.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="break-words">
-                    <span aria-label="White">♔</span> {m.white_label}
+                    <span aria-hidden="true">♔ </span>
+                    <span className="sr-only">White: </span>
+                    {m.white_label}
                     <span className="mx-1 text-slate-500">vs</span>
-                    <span aria-label="Black">♚</span> {m.black_label}
+                    <span aria-hidden="true">♚ </span>
+                    <span className="sr-only">Black: </span>
+                    {m.black_label}
                   </span>
                   <span className="block text-xs text-slate-600">{formatShortDate(m.played_at)}</span>
                 </span>

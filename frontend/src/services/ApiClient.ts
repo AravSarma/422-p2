@@ -148,12 +148,19 @@ function defaultErrorMessage(status: number): string {
 // ---------- Public endpoints (no login) ----------
 
 export const ApiClient = {
+  /** FR-01: all events (past and upcoming), oldest first. */
+  fetchEvents(): Promise<ChessEvent[]> {
+    return request<ChessEvent[]>("GET", "/api/events");
+  },
+
+  /** FR-03: all announcements, newest first. */
+  fetchAnnouncements(): Promise<Announcement[]> {
+    return request<Announcement[]>("GET", "/api/announcements");
+  },
+
   /** FR-01 + FR-03: parallel fetch of events and announcements. */
   async fetchPublicHubData(): Promise<PublicHubData> {
-    const [events, announcements] = await Promise.all([
-      request<ChessEvent[]>("GET", "/api/events"),
-      request<Announcement[]>("GET", "/api/announcements"),
-    ]);
+    const [events, announcements] = await Promise.all([ApiClient.fetchEvents(), ApiClient.fetchAnnouncements()]);
     return { events, announcements };
   },
 
@@ -178,7 +185,11 @@ export const ApiClient = {
     });
   },
 
-  /** FR-14: RSVP to one event by the email the member registered with. */
+  /**
+   * FR-14: RSVP to one event by the email the member registered with.
+   * NOTE: the backend does not implement this route yet, so the RSVP UI is
+   * hidden behind `FEATURES.rsvp` in config.ts until it does.
+   */
   rsvpToEvent(eventId: number, email: string): Promise<{ rsvp_count: number }> {
     return request("POST", `/api/events/${eventId}/rsvp`, { body: { email } });
   },
@@ -191,12 +202,12 @@ export const ApiClient = {
   },
 
   officerLogout(token: string): Promise<void> {
-    return request("POST", "/api/logout", { token });
+    return request("POST", "/api/auth/logout", { token });
   },
 
-  /** Full roster incl. emails — officer only. */
+  /** Full roster incl. emails — officer only (GET is protected, POST is public). */
   fetchMembers(token: string): Promise<Member[]> {
-    return request<Member[]>("GET", "/api/admin/members", { token });
+    return request<Member[]>("GET", "/api/members", { token });
   },
 
   /** FR-07: event CRUD. */
@@ -226,11 +237,11 @@ export const ApiClient = {
     whiteId: number,
     blackId: number,
     outcome: MatchOutcome,
-    authToken: string,
+    token: string,
   ): Promise<MatchRecord> {
     return request("POST", "/api/matches", {
       body: { white_id: whiteId, black_id: blackId, outcome },
-      token: authToken,
+      token,
     });
   },
 

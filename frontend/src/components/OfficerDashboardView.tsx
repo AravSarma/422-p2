@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { ApiClient, ApiError } from "../services/ApiClient";
-import { Alert, Card, btn, inputCls, labelCls } from "./ui";
+import { Alert, Card, Field, PageHeader, btn, errorMessage, inputCls } from "./ui";
 import EventsPanel from "./officer/EventsPanel";
 import AnnouncementsPanel from "./officer/AnnouncementsPanel";
 import MatchEntryPanel from "./officer/MatchEntryPanel";
@@ -47,7 +47,7 @@ export default function OfficerDashboardView() {
         setNotice("Your session expired. Please log in again.");
         return "";
       }
-      return err instanceof Error ? err.message : "Something went wrong.";
+      return errorMessage(err);
     },
     [],
   );
@@ -73,14 +73,16 @@ export default function OfficerDashboardView() {
 
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Officer dashboard</h1>
-          <p className="text-sm text-slate-600">Changes appear on the public site immediately.</p>
-        </div>
-        <button type="button" className={btn.secondary} onClick={() => logout()}>
-          Log out
-        </button>
+      <div className="no-print">
+        <PageHeader
+          title="Officer dashboard"
+          subtitle="Changes appear on the public site immediately."
+          action={
+            <button type="button" className={btn.secondary} onClick={() => logout()}>
+              Log out
+            </button>
+          }
+        />
       </div>
 
       <div className="no-print -mx-4 overflow-x-auto px-4">
@@ -88,9 +90,11 @@ export default function OfficerDashboardView() {
           {TABS.map((t) => (
             <button
               key={t.id}
+              id={`tab-${t.id}`}
               role="tab"
               type="button"
               aria-selected={tab === t.id}
+              aria-controls="dashboard-panel"
               onClick={() => setTab(t.id)}
               className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
                 tab === t.id
@@ -104,7 +108,7 @@ export default function OfficerDashboardView() {
         </div>
       </div>
 
-      <div role="tabpanel">
+      <div id="dashboard-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "matches" && <MatchEntryPanel session={session} />}
         {tab === "members" && <MembersPanel session={session} />}
         {tab === "events" && <EventsPanel session={session} />}
@@ -136,9 +140,7 @@ function LoginForm({ notice, onLogin }: { notice: string | null; onLogin: (token
       setError(
         err instanceof ApiError && (err.status === 401 || err.status === 403)
           ? "Incorrect username or password."
-          : err instanceof Error
-            ? err.message
-            : "Login failed.",
+          : errorMessage(err, "Login failed."),
       );
     } finally {
       setBusy(false);
@@ -151,10 +153,7 @@ function LoginForm({ notice, onLogin }: { notice: string | null; onLogin: (token
         <form onSubmit={submit} className="space-y-4" noValidate>
           {notice && <Alert kind="info">{notice}</Alert>}
           {error && <Alert kind="error">{error}</Alert>}
-          <div>
-            <label htmlFor="login-user" className={labelCls}>
-              Username
-            </label>
+          <Field id="login-user" label="Username">
             <input
               id="login-user"
               className={inputCls}
@@ -163,11 +162,8 @@ function LoginForm({ notice, onLogin }: { notice: string | null; onLogin: (token
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
-          </div>
-          <div>
-            <label htmlFor="login-pass" className={labelCls}>
-              Password
-            </label>
+          </Field>
+          <Field id="login-pass" label="Password">
             <input
               id="login-pass"
               type="password"
@@ -176,7 +172,7 @@ function LoginForm({ notice, onLogin }: { notice: string | null; onLogin: (token
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </div>
+          </Field>
           <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </button>
