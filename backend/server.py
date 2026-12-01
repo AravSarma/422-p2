@@ -1,7 +1,6 @@
 """
 File: backend/server.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
-Author: Arav Sarma (Backend & API Lead)
 Created: 2026-11-27
 
 Purpose:
@@ -23,6 +22,9 @@ Environment Variables (configured in docker-compose.yml):
     - STATIC_DIR: Built React frontend directory (default: "frontend/dist")
     - OFFICER_USERNAME: Seed officer username (default: "admin")
     - OFFICER_PASSWORD: Seed officer password (default: "chessclub2026")
+    - GALLERY_DIR: Carousel photo storage (default: "gallery/" next to DB_PATH)
+    - GALLERY_SEED_DIR: Bundled photos imported once on first start
+      (default: "chessclub_gallery")
 
 Dependencies:
     - Python 3.11+ Standard Library only (`http.server`, `json`, `mimetypes`,
@@ -38,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from backend.auth import AuthManager
+from backend.gallery import GALLERY_URL_PREFIX, GalleryStore
 from backend.validator import PayloadValidator, ValidationError
 from database import (
     DatabaseError,
@@ -52,6 +55,10 @@ from database import (
 # Scope: module-level constant; Lifetime: duration of the Python process.
 MAX_BODY_BYTES: int = 1_048_576
 
+# Larger limit for officer photo uploads only (base64 adds ~33% to the 8 MB image cap).
+# Scope: module-level constant; Lifetime: duration of the Python process.
+GALLERY_MAX_BODY_BYTES: int = 12 * 1_048_576
+
 
 class _FallbackStandingsAdapter:
     """
@@ -59,8 +66,8 @@ class _FallbackStandingsAdapter:
     `standings.elo_service.EloStandingsService` is not yet populated.
 
     Ensures `backend/server.py` and `tests/test_api.py` remain runnable
-    during parallel development while seamlessly using Enzo's
-    `EloStandingsService` whenever it is present.
+    during parallel development while seamlessly using the standings
+    module's `EloStandingsService` whenever it is present.
     """
 
     def __init__(self, db: DatabaseManager, k_factor: int = 32) -> None:
@@ -197,6 +204,7 @@ class ChessHubServer(ThreadingHTTPServer):
         auth (AuthManager): Officer authentication & bearer-session manager.
         standings (Any): EloStandingsService instance for ratings/leaderboards.
         static_dir (Path): Directory containing compiled React static files.
+        gallery (GalleryStore): Homepage carousel photo storage.
     """
 
     def __init__(
@@ -206,11 +214,13 @@ class ChessHubServer(ThreadingHTTPServer):
         auth: AuthManager,
         standings: Any,
         static_dir: Path,
+        gallery: GalleryStore,
     ) -> None:
         self.db = db
         self.auth = auth
         self.standings = standings
         self.static_dir = static_dir
+        self.gallery = gallery
         super().__init__(server_address, ChessHubRequestHandler)
 
 
@@ -252,9 +262,12 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
         """Convenience wrapper returning a uniform `{"error": message}` JSON body."""
         self._send_json(status_code, {"error": message})
 
-    def _read_json_body(self) -> Dict[str, Any]:
+    def _read_json_body(self, max_bytes: int = MAX_BODY_BYTES) -> Dict[str, Any]:
         """
         Reads and parses the incoming HTTP request body as a JSON object.
+
+        Args:
+            max_bytes: Largest accepted body (photo uploads pass a higher limit).
 
         Raises:
             ValidationError: If Content-Length is invalid, too large, or malformed JSON.
@@ -268,7 +281,7 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             raise ValidationError("Invalid Content-Length header.") from exc
 
-        if content_length < 0 or content_length > MAX_BODY_BYTES:
+        if content_length < 0 or content_length > max_bytes:
             raise ValidationError("Request payload exceeds maximum allowed size.")
 
         if content_length == 0:
@@ -342,6 +355,55 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(file_bytes)
 
+    def _health_checks(self) -> Dict[str, str]:
+        """
+        Checks each component and inter-module connection the site depends on.
+
+        Returns:
+            Mapping of component name to "ok" or a short error description.
+        """
+        checks: Dict[str, str] = {}
+
+        # Backend -> database: can we open SQLite and run a query?
+        try:
+            self.server.db.check_connection()
+            checks["database"] = "ok"
+        except DatabaseError as exc:
+            checks["database"] = f"error: {exc}"
+
+        # Backend -> standings module: can the leaderboard be computed?
+        try:
+            self.server.standings.get_leaderboard()
+            checks["standings"] = "ok"
+        except Exception as exc:  # report any failure rather than crash the probe
+            checks["standings"] = f"error: {exc}"
+
+        # Gallery photo folder exists and is writable.
+        gallery_dir: Path = self.server.gallery.gallery_dir
+        checks["gallery"] = (
+            "ok" if gallery_dir.is_dir() and os.access(gallery_dir, os.W_OK) else f"error: {gallery_dir} not writable"
+        )
+
+        # Compiled frontend is present.
+        index: Path = self.server.static_dir / "index.html"
+        checks["frontend"] = "ok" if index.is_file() else f"error: {index} missing"
+        return checks
+
+    def _serve_gallery_file(self, name: str) -> None:
+        """Serves one stored carousel photo (names are random and never reused, so cache long)."""
+        target: Optional[Path] = self.server.gallery.resolve_file(name)
+        if target is None:
+            self._send_error_json(404, "Photo not found.")
+            return
+        content_type, _ = mimetypes.guess_type(str(target))
+        file_bytes: bytes = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type or "application/octet-stream")
+        self.send_header("Content-Length", str(len(file_bytes)))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        self.end_headers()
+        self.wfile.write(file_bytes)
+
     def log_message(self, format: str, *args: Any) -> None:
         """Suppresses noisy stderr logs during automated unittest runs if desired."""
         if os.environ.get("QUIET_HTTP_LOGS") == "1":
@@ -363,9 +425,15 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
         path: str = urlparse(self.path).path
 
         try:
-            # Health check endpoint for Docker / integration readiness probes.
+            # Health check used by the Docker healthcheck. Reports each component
+            # separately; returns 503 if any of them is failing.
             if path == "/api/health":
-                self._send_json(200, {"status": "ok"})
+                checks = self._health_checks()
+                healthy = all(v == "ok" for v in checks.values())
+                self._send_json(
+                    200 if healthy else 503,
+                    {"status": "ok" if healthy else "error", "checks": checks},
+                )
                 return
 
             # Public schedule display (FR-01).
@@ -386,6 +454,16 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
             # Public match history list (includes 'Former Member' labels — FR-12).
             if path == "/api/matches":
                 self._send_json(200, self.server.db.get_all_matches())
+                return
+
+            # Public homepage carousel photos (captions + image URLs).
+            if path == "/api/gallery":
+                self._send_json(200, self.server.gallery.list_photos())
+                return
+
+            # Carousel image files.
+            if path.startswith(GALLERY_URL_PREFIX):
+                self._serve_gallery_file(path[len(GALLERY_URL_PREFIX) :])
                 return
 
             # Protected officer session verification endpoint.
@@ -417,6 +495,18 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
         path: str = urlparse(self.path).path
 
         try:
+            # Protected: Upload a carousel photo. Checked before reading the body so
+            # only officers can send the larger upload payload.
+            if path == "/api/gallery":
+                if self._require_officer() is None:
+                    return
+                upload = PayloadValidator.validate_gallery_upload(
+                    self._read_json_body(max_bytes=GALLERY_MAX_BODY_BYTES)
+                )
+                created = self.server.gallery.add_photo(upload["image"], upload["caption"])
+                self._send_json(201, created)
+                return
+
             payload: Dict[str, Any] = self._read_json_body()
 
             # Officer login endpoint (FR-06).
@@ -515,6 +605,13 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, updated)
                 return
 
+            # Protected: Update a carousel photo's caption.
+            photo_id = self._parse_id_segment(path, "/api/gallery/")
+            if photo_id is not None:
+                caption = PayloadValidator.validate_gallery_caption(payload)
+                self._send_json(200, self.server.gallery.update_caption(photo_id, caption))
+                return
+
             self._send_error_json(404, f"Unknown API endpoint: {path}")
         except ValidationError as exc:
             self._send_error_json(400, str(exc))
@@ -545,6 +642,13 @@ class ChessHubRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"deleted": True, "id": ann_id})
                 return
 
+            # Protected: Delete a carousel photo and its image file.
+            photo_id = self._parse_id_segment(path, "/api/gallery/")
+            if photo_id is not None:
+                self.server.gallery.delete_photo(photo_id)
+                self._send_json(200, {"deleted": True, "id": photo_id})
+                return
+
             # Protected: Un-enroll member (purges PII, preserves 'Former Member' games — FR-11 & FR-12).
             member_id = self._parse_id_segment(path, "/api/members/")
             if member_id is not None:
@@ -566,17 +670,30 @@ def create_server(
     static_dir: str = "frontend/dist",
     default_officer_user: str = "admin",
     default_officer_pass: str = "chessclub2026",
+    gallery_dir: Optional[str] = None,
+    gallery_seed_dir: Optional[str] = None,
 ) -> ChessHubServer:
     """
     Factory function that wires together DatabaseManager, AuthManager,
-    EloStandingsService, and ChessHubServer.
+    EloStandingsService, GalleryStore, and ChessHubServer.
 
     Used by both `main()` (production Docker container) and `tests/test_api.py`.
+
+    Args:
+        gallery_dir: Where carousel photos are stored. Defaults to a `gallery/`
+            folder next to the database file, so photos persist with it.
+        gallery_seed_dir: Folder of bundled photos imported once on first start
+            (None skips the import, e.g. in tests).
     """
     db = DatabaseManager(db_path=db_path)
     auth = AuthManager(db=db)
     auth.ensure_default_officer(default_officer_user, default_officer_pass)
     standings = _load_standings_service(db)
+
+    gallery = GalleryStore(db=db, gallery_dir=gallery_dir or str(Path(db_path).parent / "gallery"))
+    imported: int = gallery.import_initial_photos(gallery_seed_dir)
+    if imported:
+        print(f"Gallery: imported {imported} bundled photo(s) from {gallery_seed_dir}")
 
     return ChessHubServer(
         server_address=(host, port),
@@ -584,6 +701,7 @@ def create_server(
         auth=auth,
         standings=standings,
         static_dir=Path(static_dir),
+        gallery=gallery,
     )
 
 
@@ -596,6 +714,8 @@ def main() -> None:
     static_dir: str = os.environ.get("STATIC_DIR", "frontend/dist")
     officer_user: str = os.environ.get("OFFICER_USERNAME", "admin")
     officer_pass: str = os.environ.get("OFFICER_PASSWORD", "chessclub2026")
+    gallery_dir: Optional[str] = os.environ.get("GALLERY_DIR")
+    gallery_seed_dir: str = os.environ.get("GALLERY_SEED_DIR", "chessclub_gallery")
 
     server = create_server(
         host=host,
@@ -604,6 +724,8 @@ def main() -> None:
         static_dir=static_dir,
         default_officer_user=officer_user,
         default_officer_pass=officer_pass,
+        gallery_dir=gallery_dir,
+        gallery_seed_dir=gallery_seed_dir,
     )
     print(f"Emerald City Chess Hub listening on http://{host}:{port} (DB: {db_path})")
     try:

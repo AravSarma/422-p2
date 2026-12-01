@@ -26,6 +26,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY backend/ ./backend/
 COPY database/ ./database/
 COPY standings/ ./standings/
+COPY seed_data.py ./seed_data.py
+# Bundled club photos, imported into data/gallery/ once on first start
+COPY chessclub_gallery/ ./chessclub_gallery/
 
 # Compiled frontend is served by the Python backend as static files
 COPY --from=frontend-builder /app/frontend/dist ./backend/static
@@ -39,4 +42,7 @@ EXPOSE 8000
 # Run as a module so `from database import ...` / `from standings import ...`
 # resolve from /app (running `python backend/server.py` would put /app/backend
 # on sys.path instead and break those imports).
-CMD ["python", "-m", "backend.server"]
+# When SEED_DATA=true, populate sample data first. seed_data.py is idempotent
+# (skips existing members; only fills empty tables), so it is safe on every start.
+# A seeding failure is reported but never blocks the server from starting.
+CMD ["sh", "-c", "if [ \"$SEED_DATA\" = \"true\" ]; then python seed_data.py || echo 'Seeding failed; starting server anyway'; fi; exec python -m backend.server"]

@@ -1,5 +1,15 @@
+# Emerald City Chess Hub: the whole site runs as this one container.
+#
+#   Start (and rebuild after code changes):  docker compose up -d --build
+#   Check status:                            docker compose ps
+#   View logs:                               docker compose logs -f
+#   Stop:                                    docker compose down
+#
+# Then open http://localhost:8000. See README.md "Quick Start".
 services:
   chess-hub:
+    # Build the image from the Dockerfile in this folder: compiles the React
+    # frontend, then packages it with the Python backend.
     build: .
     image: ec-chesshub:latest
     container_name: emerald-city-chess-hub
@@ -16,4 +26,22 @@ services:
       HOST: 0.0.0.0
       PORT: 8000
       DB_PATH: /app/data/chess_hub.db
+      # Populate sample members, games, events, and announcements on startup
+      # (for local testing/demos). Set to "false" for real club use.
+      SEED_DATA: "true"
+    # Continuously checks that the server, database, standings module, gallery
+    # folder, and frontend are all working (GET /api/health). `docker compose ps`
+    # shows the result as "healthy" or "unhealthy". Uses Python (already in the
+    # image) instead of curl, which the slim image doesn't include.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"
+      interval: 30s     # check every 30 seconds
+      timeout: 10s      # a check slower than this counts as a failure
+      retries: 3        # "unhealthy" after 3 failures in a row
+      start_period: 30s # grace period for seeding + startup
+    # Restart automatically after a crash or a computer reboot (unless stopped by hand).
     restart: unless-stopped

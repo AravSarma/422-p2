@@ -1,7 +1,6 @@
 """
 File: backend/auth.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
-Author: Arav Sarma (Backend & API Lead)
 Created: 2026-11-27
 
 Purpose:

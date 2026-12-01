@@ -1,9 +1,7 @@
 /**
  * Static club info shown on the public hub (FR-02).
  *
- * TODO(club officers): replace the placeholder URLs below with the club's
- * real Discord invite, Instagram, Lichess/Chess.com team pages and UO Engage
- * page before printing flyers.
+
  */
 export interface SocialLink {
   label: string;
@@ -14,13 +12,18 @@ export interface SocialLink {
 export const SOCIAL_LINKS: SocialLink[] = [
   {
     label: "Discord",
-    href: "https://discord.gg/REPLACE_ME",
+    href: "https://discord.gg/bVu8sgHext",
     description: "Chat, find games, and get meeting reminders",
   },
   {
     label: "Instagram",
-    href: "https://www.instagram.com/REPLACE_ME",
+    href: "https://www.instagram.com/uo_chessclub/",
     description: "Photos and event announcements",
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/company/uo-chess-club/",
+    description: "Club news, officer updates, and alumni connections",
   },
   {
     label: "Lichess Team",
