@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PublicHubView from "./components/PublicHubView";
 import StandingsView from "./components/StandingsView";
 import OfficerDashboardView from "./components/OfficerDashboardView";
@@ -28,6 +28,9 @@ const NAV: { route: Route; label: string; href: string }[] = [
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash);
   const [registerOpen, setRegisterOpen] = useState(false);
+  // Stable callbacks so the modal's keyboard/focus effect doesn't re-run on every render
+  const openRegister = useCallback(() => setRegisterOpen(true), []);
+  const closeRegister = useCallback(() => setRegisterOpen(false), []);
 
   useEffect(() => {
     const onHash = () => {
@@ -58,11 +61,7 @@ export default function App() {
               <span className="sm:hidden">EC Chess Hub</span>
             </span>
           </a>
-          <button
-            type="button"
-            onClick={() => setRegisterOpen(true)}
-            className="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
+          <button type="button" onClick={openRegister} className={`${btn.onDark} shrink-0`}>
             Join the club
           </button>
         </div>
@@ -88,7 +87,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        {route === "home" && <PublicHubView onRegister={() => setRegisterOpen(true)} />}
+        {route === "home" && <PublicHubView onRegister={openRegister} />}
         {route === "standings" && <StandingsView />}
         {route === "officer" && <OfficerDashboardView />}
       </main>
@@ -96,13 +95,13 @@ export default function App() {
       <footer className="no-print border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-sm text-slate-600">
           <span>{CLUB_NAME} · University of Oregon</span>
-          <button type="button" className={btn.small} onClick={() => setRegisterOpen(true)}>
+          <button type="button" className={btn.small} onClick={openRegister}>
             Register
           </button>
         </div>
       </footer>
 
-      {registerOpen && <RegistrationModal onClose={() => setRegisterOpen(false)} />}
+      {registerOpen && <RegistrationModal onClose={closeRegister} />}
     </div>
   );
 }

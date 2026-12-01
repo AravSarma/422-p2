@@ -1,7 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ApiClient, ApiError, type Announcement, type ChessEvent } from "../services/ApiClient";
-import { CLUB_TAGLINE, SOCIAL_LINKS, UO_EMAIL_PATTERN } from "../config";
-import { Alert, Card, EmptyState, Loading, btn, formatEventDate, formatShortDate, inputCls, parseDate } from "./ui";
+import { CLUB_TAGLINE, EVENT_GRACE_MS, FEATURES, SOCIAL_LINKS, UO_EMAIL_PATTERN } from "../config";
+import {
+  Card,
+  EmptyState,
+  ErrorWithRetry,
+  Loading,
+  StatusAlert,
+  btn,
+  errorMessage,
+  formatEventDate,
+  formatShortDate,
+  inputCls,
+  isPast,
+  newestFirst,
+  oldestFirst,
+  type Status,
+} from "./ui";
 
 /**
  * Public landing page (FR-01, FR-02, FR-03). No login required.
@@ -19,7 +34,7 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
       setEvents(data.events);
       setAnnouncements(data.announcements);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load club info.");
+      setError(errorMessage(e, "Could not load club info."));
       setEvents((prev) => prev ?? []);
       setAnnouncements((prev) => prev ?? []);
     }
@@ -29,34 +44,30 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
     load();
   }, [load]);
 
-  // FR-01: only upcoming events, soonest first (backend may return all)
-  const now = Date.now();
-  const upcoming = (events ?? [])
-    .filter((e) => parseDate(e.date_time).getTime() >= now - 3 * 60 * 60 * 1000)
-    .sort((a, b) => parseDate(a.date_time).getTime() - parseDate(b.date_time).getTime());
+  // FR-01: only upcoming events (plus ones in progress), soonest first
+  const upcoming = useMemo(
+    () => (events ?? []).filter((e) => !isPast(e.date_time, EVENT_GRACE_MS)).sort(oldestFirst("date_time")),
+    [events],
+  );
   const next = upcoming[0];
 
   // FR-03: newest first
-  const sortedAnnouncements = [...(announcements ?? [])].sort(
-    (a, b) => parseDate(b.created_at).getTime() - parseDate(a.created_at).getTime(),
+  const sortedAnnouncements = useMemo(
+    () => [...(announcements ?? [])].sort(newestFirst("created_at")),
+    [announcements],
   );
 
   return (
     <div className="space-y-6">
-      {error && (
-        <Alert kind="error">
-          {error}{" "}
-          <button type="button" className="font-semibold underline" onClick={load}>
-            Retry
-          </button>
-        </Alert>
-      )}
+      {error && <ErrorWithRetry message={error} onRetry={load} />}
 
       {/* Hero: the one thing a flyer-scanner needs — when & where */}
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-800 to-brand-900 p-5 text-white shadow sm:p-8">
         <p className="text-sm font-medium text-brand-100">{CLUB_TAGLINE}</p>
         {events === null ? (
-          <p className="mt-4 text-brand-100">Loading next meeting…</p>
+          <p className="mt-4 text-brand-100" role="status">
+            Loading next meeting…
+          </p>
         ) : next ? (
           <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-100">Next meeting</p>
@@ -64,11 +75,17 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
             <dl className="mt-3 grid gap-1 text-base sm:flex sm:gap-6">
               <div className="flex gap-2">
                 <dt className="sr-only">When</dt>
-                <dd>🕕 {formatEventDate(next.date_time)}</dd>
+                <dd>
+                  <span aria-hidden="true">🕕 </span>
+                  {formatEventDate(next.date_time)}
+                </dd>
               </div>
               <div className="flex gap-2">
                 <dt className="sr-only">Where</dt>
-                <dd>📍 {next.location}</dd>
+                <dd>
+                  <span aria-hidden="true">📍 </span>
+                  {next.location}
+                </dd>
               </div>
             </dl>
             {next.description && <p className="mt-3 max-w-prose text-brand-50">{next.description}</p>}
@@ -77,17 +94,10 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
           <h1 className="mt-4 text-2xl font-bold">No meetings scheduled yet — check back soon!</h1>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={onRegister}
-            className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
+          <button type="button" onClick={onRegister} className={btn.onDark}>
             Register — it's free
           </button>
-          <a
-            href="#/standings"
-            className="rounded-lg border border-white/60 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
-          >
+          <a href="#/standings" className={btn.onDarkOutline}>
             View standings
           </a>
         </div>
@@ -138,7 +148,10 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
                   rel="noopener noreferrer"
                   className="block rounded-lg border border-slate-200 p-3 hover:border-brand-700 hover:bg-brand-50"
                 >
-                  <span className="font-semibold text-brand-800">{s.label} ↗</span>
+                  <span className="font-semibold text-brand-800">
+                    {s.label} <span aria-hidden="true">↗</span>
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </span>
                   <span className="block text-sm text-slate-600">{s.description}</span>
                 </a>
               </li>
@@ -150,11 +163,28 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
   );
 }
 
-/** One event with an optional inline RSVP (FR-14). */
+/** One event, with an inline RSVP form when FEATURES.rsvp is on (FR-14). */
 function EventRow({ event }: { event: ChessEvent }) {
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-slate-900">{event.title}</h3>
+          <p className="text-sm text-slate-700">
+            {formatEventDate(event.date_time)} · {event.location}
+          </p>
+          {event.description && <p className="mt-1 break-words text-sm text-slate-600">{event.description}</p>}
+        </div>
+      </div>
+      {FEATURES.rsvp && <RsvpControl event={event} />}
+    </li>
+  );
+}
+
+function RsvpControl({ event }: { event: ChessEvent }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<{ kind: "error" | "success"; msg: string } | null>(null);
+  const [status, setStatus] = useState<Status>(null);
   const [count, setCount] = useState(event.rsvp_count);
   const [busy, setBusy] = useState(false);
 
@@ -167,7 +197,7 @@ function EventRow({ event }: { event: ChessEvent }) {
     setBusy(true);
     try {
       const res = await ApiClient.rsvpToEvent(event.id, email.trim().toLowerCase());
-      setCount(res?.rsvp_count ?? (count ?? 0) + 1);
+      setCount((c) => res?.rsvp_count ?? (c ?? 0) + 1);
       setStatus({ kind: "success", msg: "You're on the list — see you there!" });
       setOpen(false);
     } catch (err) {
@@ -176,9 +206,7 @@ function EventRow({ event }: { event: ChessEvent }) {
           ? "We couldn't find that email. Register first, then RSVP."
           : err instanceof ApiError && err.status === 409
             ? "You've already RSVP'd to this event."
-            : err instanceof Error
-              ? err.message
-              : "RSVP failed.";
+            : errorMessage(err, "RSVP failed.");
       setStatus({ kind: "error", msg });
     } finally {
       setBusy(false);
@@ -186,26 +214,17 @@ function EventRow({ event }: { event: ChessEvent }) {
   }
 
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-semibold text-slate-900">{event.title}</h3>
-          <p className="text-sm text-slate-700">
-            {formatEventDate(event.date_time)} · {event.location}
-          </p>
-          {event.description && <p className="mt-1 break-words text-sm text-slate-600">{event.description}</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          {typeof count === "number" && <span className="text-xs text-slate-600">{count} going</span>}
-          {!open && (
-            <button type="button" className={btn.small} onClick={() => setOpen(true)}>
-              RSVP
-            </button>
-          )}
-        </div>
+    <div className="mt-2 space-y-2">
+      <div className="flex items-center gap-2">
+        {typeof count === "number" && <span className="text-xs text-slate-600">{count} going</span>}
+        {!open && (
+          <button type="button" className={btn.small} onClick={() => setOpen(true)}>
+            RSVP
+          </button>
+        )}
       </div>
       {open && (
-        <form onSubmit={submit} className="mt-2 flex flex-col gap-2 sm:flex-row" noValidate>
+        <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row" noValidate>
           <label htmlFor={`rsvp-${event.id}`} className="sr-only">
             Your UO email
           </label>
@@ -213,6 +232,7 @@ function EventRow({ event }: { event: ChessEvent }) {
             id={`rsvp-${event.id}`}
             type="email"
             inputMode="email"
+            autoComplete="email"
             placeholder="you@uoregon.edu"
             className={inputCls}
             value={email}
@@ -221,7 +241,7 @@ function EventRow({ event }: { event: ChessEvent }) {
           />
           <div className="flex gap-2">
             <button type="submit" className={btn.primary} disabled={busy}>
-              {busy ? "…" : "Confirm"}
+              {busy ? "Sending…" : "Confirm"}
             </button>
             <button type="button" className={btn.secondary} onClick={() => setOpen(false)}>
               Cancel
@@ -229,11 +249,7 @@ function EventRow({ event }: { event: ChessEvent }) {
           </div>
         </form>
       )}
-      {status && (
-        <div className="mt-2">
-          <Alert kind={status.kind}>{status.msg}</Alert>
-        </div>
-      )}
-    </li>
+      <StatusAlert status={status} />
+    </div>
   );
 }
