@@ -6,6 +6,28 @@
 #   Stop:                                    docker compose down
 #
 # Then open http://localhost:8000. See README.md "Quick Start".
+# ==============================================================================
+# File: 422-P2/docker-compose.yml
+# Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
+# Author: Enzo Flores
+# Created: November 24, 2026
+# Last Modified: December 1, 2026
+#
+# Purpose:
+#   Defines the multi-container Docker orchestration for Emerald City Chess Hub.
+#
+#     - Orchestrates the full-stack container build using the root `Dockerfile`.
+#
+#     - Maps container port 8000 to the host machine port 8000 for local access.
+#
+#     - Mounts a persistent Docker volume (`chess_hub_data`) to preserve SQLite 
+#       database records across container restarts (`data/chess_hub.db`).
+#
+#     - Injects runtime environment variables (Host, Port, Database path, and 
+#       default officer credentials) into the application container.
+# ==============================================================================
+
+
 services:
   chess-hub:
     # Build the image from the Dockerfile in this folder: compiles the React

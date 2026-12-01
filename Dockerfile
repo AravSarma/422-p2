@@ -1,6 +1,25 @@
-# ---------- Stage 1: build the TypeScript React frontend ----------
-# Node and all build tooling live only in this stage (NFR-02: nothing is
-# installed on the host). Only the compiled static files are carried forward.
+# ==============================================================================
+# File: 422-P2/Dockerfile
+# Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
+# Author: Enzo Flores (Standings & Docker Lead) with AI assistance
+# Created: November 24, 2026
+# Last Modified: December 1, 2026
+#
+# Purpose:
+#   Multi-stage production container build for Emerald City Chess Hub.
+#
+#   - Stage 1 (Node.js Build Environment):
+#       Installs frontend dependencies and builds the production React/Vite 
+#       static bundle into `frontend/dist/`.
+#
+#   - Stage 2 (Python Runtime Environment):
+#       Sets up the Python 3.11+ server environment, copies the compiled 
+#       frontend static assets, prepares the SQLite data directory, and launches 
+#       the unified HTTP server via `python3 -m backend.server`.
+# ==============================================================================
+
+
+# ---------- Stage 1: Build the TypeScript React frontend ----------
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app/frontend
 
