@@ -2,6 +2,7 @@
 File: database/db_manager.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
 Author: Aaron Richards (Database Lead) with AI assistance
+
 Created: 2026-11-27
 
 Purpose:
@@ -754,6 +755,114 @@ class DatabaseManager:
             raise DatabaseError(
                 f"Failed to delete announcement {announcement_id}: {exc}"
             ) from exc
+
+    # =========================================================================
+    # HEALTH CHECK
+    # =========================================================================
+
+    def check_connection(self) -> None:
+        """
+        Verifies the database file can be opened and queried (used by /api/health).
+
+        Raises:
+            DatabaseError: If SQLite cannot be reached or the schema is missing.
+        """
+        try:
+            with self._get_connection() as conn:
+                conn.execute("SELECT COUNT(*) FROM members;").fetchone()
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"Database check failed: {exc}") from exc
+
+    # =========================================================================
+    # GALLERY OPERATIONS (homepage photo carousel)
+    # =========================================================================
+
+    def create_gallery_photo(self, filename: str, caption: str = "") -> Dict[str, Any]:
+        """
+        Records a gallery photo whose image file has already been saved to disk.
+
+        Args:
+            filename: Server-generated file name inside the gallery directory.
+            caption: Optional caption shown under the photo.
+
+        Returns:
+            Dict representing the created gallery_photos row.
+        """
+        try:
+            with self._get_connection() as conn:
+                cursor: sqlite3.Cursor = conn.execute(
+                    "INSERT INTO gallery_photos (filename, caption) VALUES (?, ?);",
+                    (filename, caption.strip()),
+                )
+                photo_id: int = int(cursor.lastrowid)
+                row: Optional[sqlite3.Row] = conn.execute(
+                    "SELECT * FROM gallery_photos WHERE id = ?;",
+                    (photo_id,),
+                ).fetchone()
+                return dict(row) if row is not None else {}
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"Failed to create gallery photo: {exc}") from exc
+
+    def get_all_gallery_photos(self) -> List[Dict[str, Any]]:
+        """Returns all gallery photos in the order they were added (oldest first)."""
+        try:
+            with self._get_connection() as conn:
+                rows: List[sqlite3.Row] = conn.execute(
+                    "SELECT * FROM gallery_photos ORDER BY id ASC;"
+                ).fetchall()
+                return [dict(row) for row in rows]
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"Failed to fetch gallery photos: {exc}") from exc
+
+    def update_gallery_caption(self, photo_id: int, caption: str) -> Dict[str, Any]:
+        """
+        Updates the caption of a gallery photo.
+
+        Raises:
+            RecordNotFoundError: If `photo_id` does not exist.
+        """
+        try:
+            with self._get_connection() as conn:
+                cursor: sqlite3.Cursor = conn.execute(
+                    "UPDATE gallery_photos SET caption = ? WHERE id = ?;",
+                    (caption.strip(), photo_id),
+                )
+                if cursor.rowcount == 0:
+                    raise RecordNotFoundError(f"Gallery photo ID {photo_id} not found.")
+                row: Optional[sqlite3.Row] = conn.execute(
+                    "SELECT * FROM gallery_photos WHERE id = ?;",
+                    (photo_id,),
+                ).fetchone()
+                return dict(row) if row is not None else {}
+        except RecordNotFoundError:
+            raise
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"Failed to update gallery photo {photo_id}: {exc}") from exc
+
+    def delete_gallery_photo(self, photo_id: int) -> Dict[str, Any]:
+        """
+        Deletes a gallery photo record.
+
+        Returns:
+            The deleted row, so the caller can remove the image file from disk.
+
+        Raises:
+            RecordNotFoundError: If `photo_id` does not exist.
+        """
+        try:
+            with self._get_connection() as conn:
+                row: Optional[sqlite3.Row] = conn.execute(
+                    "SELECT * FROM gallery_photos WHERE id = ?;",
+                    (photo_id,),
+                ).fetchone()
+                if row is None:
+                    raise RecordNotFoundError(f"Gallery photo ID {photo_id} not found.")
+                conn.execute("DELETE FROM gallery_photos WHERE id = ?;", (photo_id,))
+                return dict(row)
+        except RecordNotFoundError:
+            raise
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"Failed to delete gallery photo {photo_id}: {exc}") from exc
 
     # =========================================================================
     # OFFICER OPERATIONS (FR-06)

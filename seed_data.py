@@ -1,6 +1,5 @@
 """
 File: seed_data.py
-Authors: Enzo Flores, Jesse Kyle, Aaron Richards, Arav Sarma
 Last Modified: 2026-11-30
 
 Description:

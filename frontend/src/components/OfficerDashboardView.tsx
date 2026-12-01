@@ -6,6 +6,7 @@ import AnnouncementsPanel from "./officer/AnnouncementsPanel";
 import MatchEntryPanel from "./officer/MatchEntryPanel";
 import MembersPanel from "./officer/MembersPanel";
 import FlyerPanel from "./officer/FlyerPanel";
+import GalleryPanel from "./officer/GalleryPanel";
 import type { OfficerSession } from "./officer/session";
 
 const TOKEN_KEY = "ecch.officerToken";
@@ -15,6 +16,7 @@ const TABS = [
   { id: "members", label: "Roster" },
   { id: "events", label: "Events" },
   { id: "announcements", label: "Announcements" },
+  { id: "gallery", label: "Gallery" },
   { id: "flyer", label: "QR flyer" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -113,6 +115,7 @@ export default function OfficerDashboardView() {
         {tab === "members" && <MembersPanel session={session} />}
         {tab === "events" && <EventsPanel session={session} />}
         {tab === "announcements" && <AnnouncementsPanel session={session} />}
+        {tab === "gallery" && <GalleryPanel session={session} />}
         {tab === "flyer" && <FlyerPanel />}
       </div>
     </div>

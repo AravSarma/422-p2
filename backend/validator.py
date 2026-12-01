@@ -1,7 +1,6 @@
 """
 File: backend/validator.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
-Author: Arav Sarma (Backend & API Lead)
 Created: 2026-11-27
 
 Purpose:
@@ -75,6 +74,46 @@ class PayloadValidator:
         if len(cleaned) > max_length:
             raise ValidationError(f"Field '{field}' must be at most {max_length} characters.")
         return cleaned
+
+    @classmethod
+    def validate_gallery_caption(cls, payload: Dict[str, Any]) -> str:
+        """
+        Validates an optional gallery photo caption (<= 200 chars).
+
+        Returns:
+            Trimmed caption, or "" when the field is missing or blank.
+        """
+        if not isinstance(payload, dict):
+            raise ValidationError("Request body must be a JSON object.")
+
+        value: Any = payload.get("caption", "")
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise ValidationError("Field 'caption' must be a string.")
+        cleaned: str = value.strip()
+        if len(cleaned) > 200:
+            raise ValidationError("Field 'caption' must be at most 200 characters.")
+        return cleaned
+
+    @classmethod
+    def validate_gallery_upload(cls, payload: Dict[str, Any]) -> Dict[str, str]:
+        """
+        Validates a gallery photo upload payload.
+
+        Required Fields:
+            - image: Base64 image data, optionally as a `data:image/...;base64,` URL.
+        Optional Fields:
+            - caption: String (<= 200 chars).
+
+        The image bytes themselves are decoded and type-checked by
+        `backend.gallery.GalleryStore`.
+        """
+        caption: str = cls.validate_gallery_caption(payload)
+        image: Any = payload.get("image")
+        if not isinstance(image, str) or not image.strip():
+            raise ValidationError("Field 'image' is required and must be base64 image data.")
+        return {"image": image.strip(), "caption": caption}
 
     @classmethod
     def validate_member_registration(cls, payload: Dict[str, Any]) -> Dict[str, str]:

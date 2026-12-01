@@ -72,6 +72,16 @@ export interface Member {
   created_at: string;
 }
 
+/** One homepage carousel photo. */
+export interface GalleryPhoto {
+  id: number;
+  /** Officer-set caption shown in the grey bar under the photo ("" = no bar). */
+  caption: string;
+  /** Same-origin image URL, e.g. "/gallery/3f2a….jpg". */
+  url: string;
+  created_at: string;
+}
+
 export interface PublicHubData {
   events: ChessEvent[];
   announcements: Announcement[];
@@ -169,6 +179,11 @@ export const ApiClient = {
     return request<LeaderboardEntry[]>("GET", "/api/standings");
   },
 
+  /** Homepage carousel photos in display order. */
+  fetchGallery(): Promise<GalleryPhoto[]> {
+    return request<GalleryPhoto[]>("GET", "/api/gallery");
+  },
+
   /** Recent match results, newest first (UC-3 "recent match history"). */
   fetchRecentMatches(): Promise<MatchRecord[]> {
     return request<MatchRecord[]>("GET", "/api/matches");
@@ -230,6 +245,20 @@ export const ApiClient = {
   },
   deleteAnnouncement(id: number, token: string): Promise<void> {
     return request("DELETE", `/api/announcements/${id}`, { token });
+  },
+
+  /**
+   * Gallery management. `image` is a base64 data URL; the backend checks the
+   * bytes are a real JPEG/PNG/GIF/WebP and returns 400 otherwise.
+   */
+  uploadGalleryPhoto(image: string, caption: string, token: string): Promise<GalleryPhoto> {
+    return request("POST", "/api/gallery", { body: { image, caption }, token });
+  },
+  updateGalleryCaption(id: number, caption: string, token: string): Promise<GalleryPhoto> {
+    return request("PUT", `/api/gallery/${id}`, { body: { caption }, token });
+  },
+  deleteGalleryPhoto(id: number, token: string): Promise<void> {
+    return request("DELETE", `/api/gallery/${id}`, { token });
   },
 
   /** FR-08 / FR-09: record a result; backend recomputes Elo for both players. */
