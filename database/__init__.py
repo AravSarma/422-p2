@@ -2,6 +2,7 @@
 File: database/__init__.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
 Author: Aaron Richards (Database Lead)
+
 Created: 2026-11-27
 
 Purpose:

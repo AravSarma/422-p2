@@ -17,6 +17,7 @@ import {
   oldestFirst,
   type Status,
 } from "./ui";
+import PhotoCarousel from "./PhotoCarousel";
 
 /**
  * Public landing page (FR-01, FR-02, FR-03). No login required.
@@ -105,6 +106,8 @@ export default function PublicHubView({ onRegister }: { onRegister: () => void }
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <PhotoCarousel />
+
           <Card title="Upcoming events">
             {events === null ? (
               <Loading />

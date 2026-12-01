@@ -1,7 +1,6 @@
 -- =============================================================================
 -- File: database/schema.sql
 -- Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
--- Author: Aaron Richards (Database Lead)
 -- Created: 2026-11-27
 --
 -- Purpose:
@@ -97,6 +96,19 @@ CREATE TABLE IF NOT EXISTS officers (
     id            INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique surrogate key for each officer
     username      TEXT    NOT NULL UNIQUE,           -- Unique officer login username
     password_hash TEXT    NOT NULL                   -- Salted cryptographic hash of password
+);
+
+-- -----------------------------------------------------------------------------
+-- Table: gallery_photos
+-- Purpose: Stores metadata for club photos shown in the homepage carousel.
+--          The image files themselves live on disk in the gallery directory
+--          (data/gallery/ by default); this table only keeps their filenames.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS gallery_photos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT, -- Unique surrogate key for each photo
+    filename    TEXT    NOT NULL UNIQUE,           -- Server-generated file name inside the gallery directory
+    caption     TEXT    NOT NULL DEFAULT '',       -- Officer-editable caption (e.g., "2026 meeting in November")
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now')) -- UTC upload timestamp
 );
 
 -- -----------------------------------------------------------------------------

@@ -1,7 +1,6 @@
 """
 File: tests/test_api.py
 Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
-Author: Arav Sarma (Backend & API Lead)
 Created: 2026-11-27
 
 Purpose:
@@ -45,11 +44,17 @@ class TestBackendAPI(unittest.TestCase):
         self._tmp_dir = tempfile.TemporaryDirectory()
         self.db_path: Path = Path(self._tmp_dir.name) / "api_test.db"
 
+        # Stand-in for the compiled frontend so the health check sees it.
+        self.static_dir: Path = Path(self._tmp_dir.name) / "static"
+        self.static_dir.mkdir()
+        (self.static_dir / "index.html").write_text("<!doctype html><title>test</title>", encoding="utf-8")
+
         # Bind to port 0 so the OS selects an available ephemeral port.
         self.server = create_server(
             host="127.0.0.1",
             port=0,
             db_path=str(self.db_path),
+            static_dir=str(self.static_dir),
             default_officer_user="addison",
             default_officer_pass="secret123",
         )
@@ -106,10 +111,23 @@ class TestBackendAPI(unittest.TestCase):
     # -------------------------------------------------------------------------
 
     def test_health_endpoint(self) -> None:
-        """Verifies GET /api/health returns 200 ok."""
+        """Verifies GET /api/health returns 200 ok with every component check passing."""
         status, data = self._request("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "ok")
+        self.assertEqual(
+            data["checks"],
+            {"database": "ok", "standings": "ok", "gallery": "ok", "frontend": "ok"},
+        )
+
+    def test_health_endpoint_reports_failures(self) -> None:
+        """Verifies /api/health returns 503 and names the failing component."""
+        (self.static_dir / "index.html").unlink()
+        status, data = self._request("GET", "/api/health")
+        self.assertEqual(status, 503)
+        self.assertEqual(data["status"], "error")
+        self.assertTrue(data["checks"]["frontend"].startswith("error"))
+        self.assertEqual(data["checks"]["database"], "ok")
 
     def test_officer_login_and_auth_guard(self) -> None:
         """Verifies FR-06: protected routes reject unauthenticated callers with 401."""
@@ -269,6 +287,74 @@ class TestBackendAPI(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(all_ann), 1)
         self.assertEqual(all_ann[0]["title"], "Tournament")
+
+    # -------------------------------------------------------------------------
+    # Homepage Photo Gallery Tests
+    # -------------------------------------------------------------------------
+
+    # Smallest valid PNG (1x1 transparent pixel), base64-encoded.
+    TINY_PNG_B64: str = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    )
+
+    def test_gallery_crud_and_file_serving(self) -> None:
+        """Verifies officers can upload, re-caption, and delete carousel photos."""
+        upload = {"image": f"data:image/png;base64,{self.TINY_PNG_B64}", "caption": "2026 meeting in November"}
+
+        # Uploads require officer login.
+        status, _ = self._request("POST", "/api/gallery", upload)
+        self.assertEqual(status, 401)
+
+        token = self._login_officer()
+        status, photo = self._request("POST", "/api/gallery", upload, token=token)
+        self.assertEqual(status, 201)
+        self.assertEqual(photo["caption"], "2026 meeting in November")
+        self.assertTrue(photo["url"].startswith("/gallery/") and photo["url"].endswith(".png"))
+
+        # The image file is served publicly.
+        with urlopen(f"{self.base_url}{photo['url']}") as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers["Content-Type"], "image/png")
+            self.assertTrue(resp.read().startswith(b"\x89PNG"))
+
+        # Public listing.
+        status, photos = self._request("GET", "/api/gallery")
+        self.assertEqual(status, 200)
+        self.assertEqual([p["id"] for p in photos], [photo["id"]])
+
+        # Caption update.
+        status, updated = self._request(
+            "PUT", f"/api/gallery/{photo['id']}", {"caption": "Fall social"}, token=token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["caption"], "Fall social")
+
+        # Delete removes the record and the file.
+        status, _ = self._request("DELETE", f"/api/gallery/{photo['id']}", token=token)
+        self.assertEqual(status, 200)
+        status, photos = self._request("GET", "/api/gallery")
+        self.assertEqual(photos, [])
+        status, _ = self._request("GET", photo["url"])
+        self.assertEqual(status, 404)
+        status, _ = self._request("DELETE", f"/api/gallery/{photo['id']}", token=token)
+        self.assertEqual(status, 404)
+
+    def test_gallery_rejects_bad_uploads_and_unsafe_paths(self) -> None:
+        """Verifies non-image data, bad base64, long captions, and path traversal are refused."""
+        token = self._login_officer()
+        not_an_image = {"image": "aGVsbG8gd29ybGQ=", "caption": ""}  # "hello world"
+        status, _ = self._request("POST", "/api/gallery", not_an_image, token=token)
+        self.assertEqual(status, 400)
+
+        status, _ = self._request("POST", "/api/gallery", {"image": "%%%not-base64"}, token=token)
+        self.assertEqual(status, 400)
+
+        long_caption = {"image": self.TINY_PNG_B64, "caption": "x" * 201}
+        status, _ = self._request("POST", "/api/gallery", long_caption, token=token)
+        self.assertEqual(status, 400)
+
+        status, _ = self._request("GET", "/gallery/..%2Fapi_test.db")
+        self.assertEqual(status, 404)
 
 
 if __name__ == "__main__":
