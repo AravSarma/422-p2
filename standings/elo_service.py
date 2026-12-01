@@ -1,7 +1,14 @@
 """
-Elo rating calculation engine for Emerald City Chess Hub. 
-Computes win/loss expectancy math using K=32 and handles dynamic 
-leaderboard sorting.
+File: standings/elo_service.py
+Project: Emerald City Chess Hub (EC-ChessHub) — CS 422 Project 2
+Author: Enzo Flores (Standings & Docker Lead) with AI assistance
+Created: November 24, 2026
+Last Modified: December 1, 2026
+
+Purpose:
+    Elo rating calculation engine for Emerald City Chess Hub. 
+    Computes win/loss expectancy math using K=32 and handles dynamic 
+    leaderboard sorting.
 
 Strict Boundary:
     Pure business logic module. It must not import `sqlite3` or handle 
