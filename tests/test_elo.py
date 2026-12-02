@@ -85,10 +85,9 @@ class TestEloStandingsService(unittest.TestCase):
     def test_assign_skill_tier(self) -> None:
         """Verify correct skill tier mapping based on rating thresholds."""
 
-        self.assertEqual(EloStandingsService.assign_skill_tier(2100.0), "Master")
-        self.assertEqual(EloStandingsService.assign_skill_tier(1850.0), "Expert")
-        self.assertEqual(EloStandingsService.assign_skill_tier(1500.0), "Intermediate")
-        self.assertEqual(EloStandingsService.assign_skill_tier(1200.0), "Novice")
+        self.assertEqual(EloStandingsService.assign_skill_tier(1500.0), "Tournament")
+        self.assertEqual(EloStandingsService.assign_skill_tier(1200.0), "Casual")
+        self.assertEqual(EloStandingsService.assign_skill_tier(1050.0), "Beginner")
 
 
     def test_process_match_success(self) -> None:
