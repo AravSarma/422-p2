@@ -117,15 +117,11 @@ class EloStandingsService:
     @staticmethod 
     def assign_skill_tier(rating: float) -> str:
         """Assigns a skill tier based on the player's Elo rating."""
-
-        if rating >= 2000:
-            return "Master"
-        elif rating >= 1700:
-            return "Expert"
-        elif rating >= 1400:
-            return "Intermediate"
-        else:
-            return "Novice"
+        if rating < 1100.0:
+            return "Beginner"
+        if rating < 1400.0:
+            return "Casual"
+        return "Tournament"
 
 
     @classmethod
