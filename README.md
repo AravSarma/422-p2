@@ -2,8 +2,8 @@
 
 <blockquote>
 
-**Authors:** Arav Sarma, Enzo Flores, Aaron Richards, Jesse Kyle
-
+**Authors:** Enzo Flores, Jesse Kyle, Aaron Richards, Arav Sarma
+**Last Modified:** December 1, 2026
 **Description:** A website for the University of Oregon Emerald City Chess Club: meeting times, events, announcements, an Elo leaderboard, a photo gallery, account-free member registration, and an officer dashboard.
 
 </blockquote>
@@ -148,7 +148,7 @@ Suggested walkthrough to see every feature working:
 
 ## PROJECT FILE STRUCTURE
 
-The **Emerald City Chess Hub** project follows a strictly modular, Dockerized architecture with strict separation of concerns (e.g., SQLite isolation, modular UI components). 
+The **Emerald City Chess Hub** project follows a strictly modular, Dockerized architecture with strict separation of concerns (e.g., SQLite isolation, modular User Interface (UI) components). 
 Below is the complete directory layout and module breakdown:
 
 ### Directory Layout
@@ -174,7 +174,7 @@ ec-chesshub/
 | Module | Key Files | Responsibility & Boundaries |
 | :--- | :--- | :--- |
 | **`backend/`** | `server.py` | HTTP request routing, payload validation, and officer auth. No direct `sqlite3` imports. |
-| **`database/`** | `schema.sql`, `db_manager.py` | **Exclusive owner of `sqlite3`**. Handles schema setup, parameterized queries, and PII purging. |
+| **`database/`** | `schema.sql`, `db_manager.py` | **Exclusive owner of `sqlite3`**. Handles schema setup, parameterized queries, and Personally Identifiable Information (PII) purging. |
 | **`standings/`** | `elo_service.py` | Computes $K=32$ Elo rating updates and sorts player standings. |
 | **`frontend/`** | `src/components/`, `src/services/` | React + TypeScript + Tailwind UI and typed `ApiClient` wrapper. |
 | **`tests/`** | `test_database.py`, `test_elo.py`, `test_api.py` | Unit and API integration tests using Python's `unittest`. |
@@ -187,7 +187,7 @@ ec-chesshub/
 
 ## ARCHITECTURE OVERVIEW
 
-The whole app runs as **one Docker container and one Python process**, serving both the website and the JSON API from the same address (port 8000):
+The whole app runs as **one Docker container and one Python process**, serving both the website and the JavaScript Object Notation (JSON) Application Programming Interface (API) from the same address (port 8000):
 
 ```text
  Browser (phone or laptop)
@@ -207,7 +207,7 @@ The whole app runs as **one Docker container and one Python process**, serving b
 
 **Why one container and one origin:**
 - **Easy to run:** officers start the whole site with a single `docker compose up -d`, and nothing besides Docker has to be installed (NFR-02).
-- **No cross-origin setup:** the frontend and API share a domain, so the frontend uses plain relative URLs like `/api/events` with no CORS configuration.
+- **No cross-origin setup:** the frontend and API share a domain, so the frontend uses plain relative Uniform Resource Locator (URL) like `/api/events` with no CORS configuration.
 - **Works on a phone:** one address (`http://<computer-IP>:8000`) is all a phone needs, which keeps the QR flyer simple.
 
 
