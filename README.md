@@ -1,28 +1,40 @@
-# 422-p2: Emerald City Chess Hub
+# CS 422 Project 2: Emerald City Chess Hub
 
-A website for the University of Oregon Emerald City Chess Club: meeting times, events, announcements, an Elo leaderboard, a photo gallery, account-free member registration, and an officer dashboard.
+<blockquote>
 
 **Authors:** Arav Sarma, Enzo Flores, Aaron Richards, Jesse Kyle
 
-## Quick Start
+**Description:** A website for the University of Oregon Emerald City Chess Club: meeting times, events, announcements, an Elo leaderboard, a photo gallery, account-free member registration, and an officer dashboard.
 
-### Requirements
+</blockquote>
 
-- **Docker Desktop**, running. Nothing else needs to be installed: Node.js and all frontend tooling run inside the Docker build, and the backend uses only the Python Standard Library.
+<br>
+
+## REQUIREMENTS
+
+- **Install Docker Desktop and open the application** to have it running. Nothing else needs to be installed: Node.js and all frontend tooling run inside the Docker build, and the backend uses only the Python Standard Library.
 - **No online accounts** are needed. Everything runs locally.
 - Port **8000** must be free.
 
-### Install and run: step by step
+<br>
 
-**Step 1. Open Docker Desktop** and wait until it says Docker is running.
+## STEP-BY-STEP INSTRUCTIONS TO INSTALL & RUN PROGRAM
 
-**Step 2. Open a terminal in the project folder** (the folder containing `docker-compose.yml`). For example, after unzipping the Canvas submission:
+<blockquote>
+
+**Step 1 - Open the Docker Desktop app** and wait until it says Docker is running.
+
+**Step 2 - Open a terminal in the project folder** (the folder containing `docker-compose.yml`). 
+After unzipping the project 2 folder, run the following command in the terminal:
 
 ```
 cd path/to/422-p2
 ```
 
-**Step 3. Build and start the app:**
+From here on, any commands will be entered into the currently 
+opened terminal. 
+
+**Step 3 - Build and start the program:**
 
 ```
 docker compose up -d --build
@@ -54,24 +66,10 @@ docker compose down
 
 Your data stays in the `data/` folder. Run `docker compose up -d` to start again.
 
-### Use the site
+</blockquote>
 
-| What | Where |
-| :--- | :--- |
-| Public site | http://localhost:8000 |
-| Standings | http://localhost:8000/#/standings |
-| Officer dashboard | http://localhost:8000/#/officer: username `admin`, password `chessclub2026` |
-| From a phone on the same Wi-Fi | `http://<this-computer's-IP>:8000` (on a Mac: `ipconfig getifaddr en0`; on Windows: `ipconfig`, "IPv4 Address") |
 
-Suggested walkthrough to see every feature working:
-1. **Home:** next meeting, photo gallery, upcoming events, announcements, social links.
-2. **Join the club:** register with any `@uoregon.edu` email. Registering the same email twice shows the duplicate-email error.
-3. **Standings:** the seeded leaderboard and recent games, including a "Former Member" game.
-4. **Officers → Match entry:** record a game and watch both players' ratings change on Standings.
-5. **Officers → Roster / Events / Announcements / Gallery:** add, edit, and delete items; changes appear on the public site immediately.
-6. **Officers → QR flyer:** generate a printable flyer (use the computer's IP address, not `localhost`, so phones can open it).
-
-### Check that it's working
+### Check That it is Working
 
 ```
 docker compose ps
@@ -93,7 +91,8 @@ docker compose logs -f
 
 A successful start prints the seeded data summary, the number of gallery photos imported, and `Emerald City Chess Hub listening on http://0.0.0.0:8000`.
 
-### Stop, restart, and reset
+
+### Stop, Restart, & Reset
 
 | Task | Command |
 | :--- | :--- |
@@ -104,7 +103,8 @@ A successful start prints the seeded data summary, the number of gallery photos 
 
 All data (database and uploaded photos) is stored in the `data/` folder on the host, so stopping, restarting, and rebuilding never lose it.
 
-### Run the automated tests (optional)
+
+### Run Automated Tests (Optional)
 
 The tests use only the Python Standard Library, so no venv or packages are needed. From the project folder:
 
@@ -123,30 +123,53 @@ python3 -m unittest tests/test_api.py tests/test_database.py tests/test_elo.py
 | Page loads but shows old content | Run `docker compose up -d --build` after code changes, then refresh. |
 | Container shows `unhealthy` | Open http://localhost:8000/api/health to see which component failed, and check `docker compose logs`. |
 
-## Project File Structure
+<br>
+
+
+## WEBSITE FEATURES & THEIR LOCATIONS
+
+| What | Where |
+| :--- | :--- |
+| Public site | http://localhost:8000 |
+| Standings | http://localhost:8000/#/standings |
+| Officer dashboard | http://localhost:8000/#/officer: username `admin`, password `chessclub2026` |
+| From a phone on the same Wi-Fi | `http://<this-computer's-IP>:8000` (on a Mac: `ipconfig getifaddr en0`; on Windows: `ipconfig`, "IPv4 Address") |
+
+Suggested walkthrough to see every feature working:
+1. **Home:** next meeting, photo gallery, upcoming events, announcements, social links.
+2. **Join the club:** register with any `@uoregon.edu` email. Registering the same email twice shows the duplicate-email error.
+3. **Standings:** the seeded leaderboard and recent games, including a "Former Member" game.
+4. **Officers → Match entry:** record a game and watch both players' ratings change on Standings.
+5. **Officers → Roster / Events / Announcements / Gallery:** add, edit, and delete items; changes appear on the public site immediately.
+6. **Officers → QR flyer:** generate a printable flyer (use the computer's IP address, not `localhost`, so phones can open it).
+
+
+<br>
+
+## PROJECT FILE STRUCTURE
 
 The **Emerald City Chess Hub** project follows a strictly modular, Dockerized architecture with strict separation of concerns (e.g., SQLite isolation, modular UI components). 
 Below is the complete directory layout and module breakdown:
 
-## Directory Layout
+### Directory Layout
 
 ```text
 ec-chesshub/
 ├── backend/             # HTTP server, authentication, and payload validation
-├── database/            # SQLite schema and encapsulated data persistence layer
-├── standings/           # Elo rating calculation engine (K=32) and sorting logic
-├── frontend/            # React, TypeScript, and Tailwind CSS client interface
-├── tests/               # Unit and integration test suite
-├── data/                # Persistent SQLite database storage (mounted volume)
-├── seed_data.py         # Sample-data seeding script for testing and demos
 ├── chessclub_gallery/   # Bundled club photos, imported once into the homepage carousel
-├── Dockerfile           # Multi-stage container build configuration
+├── data/                # Persistent SQLite database storage (mounted volume)
+├── database/            # SQLite schema and encapsulated data persistence layer
+├── frontend/            # React, TypeScript, and Tailwind CSS client interface
+├── standings/           # Elo rating calculation engine (K=32) and sorting logic
+├── tests/               # Unit and integration test suite
 ├── docker-compose.yml   # Service orchestration for local and production deployment
-└── README.md            # Project documentation and setup guide
+├── Dockerfile           # Multi-stage container build configuration
+├── README.md            # Project documentation and setup guide
+└── seed_data.py         # Sample-data seeding script for testing and demos
 ```
 
 
-## Module Breakdown
+### Module Breakdown
 
 | Module | Key Files | Responsibility & Boundaries |
 | :--- | :--- | :--- |
@@ -159,8 +182,10 @@ ec-chesshub/
 | **`backend/`** *(gallery)* | `gallery.py` | Saves, lists, re-captions, and deletes carousel photos. Image files live in `data/gallery/`; captions go through `DatabaseManager`. |
 | **`seed_data.py`** | *(project root)* | Populates sample members, Elo-rated games, events, and announcements. No direct `sqlite3` imports; uses `DatabaseManager` and `EloStandingsService`. |
 
+<br>
 
-## Architecture Overview
+
+## ARCHITECTURE OVERVIEW
 
 The whole app runs as **one Docker container and one Python process**, serving both the website and the JSON API from the same address (port 8000):
 
@@ -186,9 +211,9 @@ The whole app runs as **one Docker container and one Python process**, serving b
 - **Works on a phone:** one address (`http://<computer-IP>:8000`) is all a phone needs, which keeps the QR flyer simple.
 
 
-## Frontend Architecture
+### Frontend Architecture
 
-### Stack
+#### Technology Stack & Justification
 
 | Choice | Why |
 | :--- | :--- |
@@ -200,7 +225,7 @@ The whole app runs as **one Docker container and one Python process**, serving b
 
 Dependencies are kept deliberately small (React, React DOM, `qrcode`): fewer packages means fewer things to break or update over the life of a student club project.
 
-### Source layout
+#### Source Layout
 
 ```text
 frontend/src/
@@ -223,24 +248,34 @@ frontend/src/
         ├── AnnouncementsPanel.tsx, GalleryPanel.tsx, FlyerPanel.tsx
 ```
 
-### Key design decisions
+#### Key Design Decisions
 
 - **Hash routing (`#/`, `#/standings`, `#/officer`).** The app is one `index.html`, and the page is picked from the part after `#`. The browser never sends that part to the server, so refreshing or opening a shared link always works, and the Python server needs no routing rules for frontend pages. A router library wasn't needed for three pages.
+
 - **One API client (`services/ApiClient.ts`).** Every request goes through one file. It acts as the written contract between frontend and backend: the backend team can read it to see every endpoint, payload and response shape. It also turns every failure into a single `ApiError` with a readable message, so components don't each handle HTTP details.
+
 - **No global state library.** Each view fetches its own data when it opens and keeps it in React state. The data is small and always fresh from the server, so Redux or a similar library would add complexity without benefit. It also means officers' changes show up on the public pages the next time they load.
+
 - **Officer sessions in `sessionStorage`.** The login token is kept per browser tab and is cleared when the tab closes, which suits shared club laptops. Any `401` response, from any panel, sends the officer back to the login screen with a "session expired" notice (handled once in `OfficerDashboardView`).
+
 - **Officer panels are separate files.** Each dashboard tab is its own component with the same shape (form on one side, list on the other), so adding a tab (like Gallery) doesn't touch the others.
+
 - **Shared UI kit (`ui.tsx`).** Buttons, inputs, cards and alerts come from one place, so the site looks consistent and accessibility details (labels, focus rings, error announcements) are written once.
+
 - **Mobile first.** Most visitors arrive by scanning a QR flyer on a phone, so layouts start as a single column and only split into columns on wider screens. The homepage puts the next meeting time and place first, since that's what a newcomer needs.
+
 - **Accessibility built in.** Forms use real `<label>`s and announce errors to screen readers, the registration dialog keeps keyboard focus inside it and closes with Escape, tabs and the carousel use ARIA roles, and animations respect the "reduce motion" setting.
+
 - **Two-step deletes.** Deleting anything asks for a second click on a red "Confirm delete" button, so a mis-tap on a phone can't remove data.
+
 - **Club details in `config.ts`.** Social links, club name and the UO email rule live in one file, so officers can update them without hunting through components. Unfinished features (like RSVP) are hidden behind `FEATURES` flags there until the backend supports them.
+
 - **Browser-side photo resizing.** The Gallery tab shrinks large photos before uploading, which keeps uploads fast on phone data and the homepage quick to load.
 
 
-## Backend Architecture
+### Backend Architecture
 
-### Layers
+#### Layers
 
 | Layer | File(s) | Responsibility | Not allowed to |
 | :--- | :--- | :--- | :--- |
@@ -253,7 +288,7 @@ frontend/src/
 
 **Why the strict layers (NFR-03):** each team member could build and test their module in parallel. The database can be swapped or changed without touching routes, Elo math can be unit-tested without a server, and there is exactly one place to audit for SQL injection.
 
-### Key design decisions
+#### Key Design Decisions
 
 - **Python standard library only.** The server uses `http.server` (`ThreadingHTTPServer`), `sqlite3`, `hashlib` and `json`, with no Flask, Django or `pip install`. The Docker image stays small, there are no third-party security updates to track, and the code runs on any Python 3.11+ install. `ThreadingHTTPServer` handles each request on its own thread, which is plenty for a club-sized site.
 - **SQLite in a bind-mounted file.** A single file (`data/chess_hub.db`) needs no database server, is easy to back up (copy one file), and survives rebuilds because `data/` lives on the host.
@@ -269,7 +304,7 @@ frontend/src/
 - **Uploads checked by content, not by name.** Uploaded images are identified from their first bytes (JPEG, PNG, GIF, WebP) and saved under random server-generated names. Only names matching that pattern are ever served, which blocks path tricks like `../`.
 - **Standings bridge with fallback.** `server.py` wraps `EloStandingsService` in a small adapter and has a built-in fallback, so the API kept working while the standings module was still being written in parallel.
 
-### Configuration
+#### Configuration
 
 All settings come from environment variables, set in `docker-compose.yml`:
 
@@ -283,7 +318,7 @@ All settings come from environment variables, set in `docker-compose.yml`:
 | `GALLERY_SEED_DIR` | `chessclub_gallery` | Photos imported once on first start |
 | `SEED_DATA` | `"true"` in compose | Run `seed_data.py` before starting the server |
 
-### Running the tests
+#### Running the tests
 
 From the project root (no Docker needed):
 
@@ -293,8 +328,10 @@ python -m unittest tests/test_api.py tests/test_database.py tests/test_elo.py
 
 `test_api.py` starts a real server on a random port with a temporary database, so tests never touch `data/`.
 
+<br>
 
-## Sample Data Seeding (`seed_data.py`)
+
+## SAMPLE DATA & SEEDING (`seed_data.py`)
 
 ### Purpose
 
@@ -307,7 +344,7 @@ A fresh install starts with an empty database, so there is nothing on the standi
 
 Like the backend, the script never imports `sqlite3` directly (NFR-03). All writes go through `DatabaseManager` and `EloStandingsService`, so the seeded data follows the same validation and rating rules as data entered through the website.
 
-### How it runs through Docker
+### How it Runs Through Docker
 
 Seeding runs automatically when the container starts:
 
@@ -327,7 +364,7 @@ Notes on the design:
 - **Never blocks the server.** If seeding fails, the error is logged (see `docker compose logs chess-hub`) and the server still starts.
 - **Clean shutdown.** `exec` replaces the shell with the Python server, so `docker compose down` sends the stop signal straight to the server and it shuts down immediately.
 
-### Common tasks
+### Common Tasks
 
 | Task | How |
 | :--- | :--- |
@@ -338,12 +375,14 @@ Notes on the design:
 
 > **Note:** While seeding is on, sample events or announcements come back on the next restart if every event or announcement has been deleted, because the script refills empty tables. Turn seeding off before the site is used for real club data.
 
+<br>
 
-## Homepage Photo Gallery
+
+## HOMEPAGE PHOTO GALLERY
 
 The homepage shows a photo carousel below the "Next meeting" banner. Each photo can have a caption, which is shown in a small grey bar along the bottom of the photo. The carousel advances every 6 seconds and pauses on hover or focus. It also supports arrow buttons, dots, the keyboard arrow keys, and swiping on phones. Auto-advance is turned off for users who prefer reduced motion. If there are no photos, the section is hidden.
 
-### Where photos come from
+### Where Photos Come From
 
 - **First start:** the photos in `chessclub_gallery/` are copied into `data/gallery/` once, with blank captions. A `data/gallery/.imported` marker file records that this happened, so photos that officers delete later don't come back on restart.
 - **After that:** officers manage everything in **Officer dashboard → Gallery**:
